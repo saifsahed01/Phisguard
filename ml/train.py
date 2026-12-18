@@ -79,6 +79,21 @@ def main() -> None:
 
     X, y, groups = load_dataset(args.data)
 
+    # Downsample phishing class to create a balanced training set
+    safe_mask = y == 0
+    phish_mask = y == 1
+    safe_count = int(safe_mask.sum())
+    phish_indices = np.where(phish_mask)[0]
+    sampled_phish = np.random.RandomState(args.seed).choice(
+        phish_indices, size=safe_count, replace=False
+    )
+    all_indices = np.concatenate([np.where(safe_mask)[0], sampled_phish])
+    np.random.RandomState(args.seed).shuffle(all_indices)
+
+    X = X.iloc[all_indices]
+    y = y[all_indices]
+    groups = groups[all_indices]
+
     splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=args.seed)
     train_idx, test_idx = next(splitter.split(X, y, groups=groups))
 
@@ -91,8 +106,7 @@ def main() -> None:
         max_leaf_nodes=31,
         random_state=args.seed,
     )
-    model = CalibratedClassifierCV(base, method="isotonic", cv=3)
-    model.fit(X_train, y_train)
+    model = base.fit(X_train, y_train)
 
     probs = model.predict_proba(X_test)[:, 1]
     pr_auc = float(average_precision_score(y_test, probs))

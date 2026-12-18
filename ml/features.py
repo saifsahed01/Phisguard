@@ -110,6 +110,8 @@ def extract_url_features(url: str) -> dict[str, float | int | bool]:
     parts = [lbl for lbl in host.split(".") if lbl]
     registrable_domain = ".".join(parts[-2:]) if len(parts) >= 2 else host
     domain_in_trusted = int(registrable_domain in TRUSTED_DOMAINS)
+    if domain_in_trusted:
+        brand_hits = 0  # Trusted domains don't count brand tokens as risk
 
     return {
         "url_len": len(normalized),

@@ -17,8 +17,8 @@ from ml.features import score_heuristic_baseline
 logger = logging.getLogger("phishguard.api")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_ARTIFACT_PATH = REPO_ROOT / "ml" / "artifacts" / "v0.4.1" / "model.joblib"
-DEFAULT_METRICS_PATH = REPO_ROOT / "ml" / "artifacts" / "v0.4.1" / "metrics.json"
+DEFAULT_ARTIFACT_PATH = REPO_ROOT / "ml" / "artifacts" / "v0.4.3" / "model.joblib"
+DEFAULT_METRICS_PATH = REPO_ROOT / "ml" / "artifacts" / "v0.4.3" / "metrics.json"
 
 DEFAULT_BLOCK_THRESHOLD = 0.8587
 DEFAULT_SUSPICIOUS_THRESHOLD = 0.5582
@@ -118,6 +118,11 @@ def health() -> dict[str, Any]:
     }
 
 
+def _registrable_domain(host: str) -> str:
+    parts = [p for p in host.split(".") if p]
+    return ".".join(parts[-2:]) if len(parts) >= 2 else host
+
+
 @app.post("/v1/scan", response_model=ScanResponse)
 def scan_url(payload: ScanRequest) -> ScanResponse:
     start = time.perf_counter()
@@ -128,9 +133,16 @@ def scan_url(payload: ScanRequest) -> ScanResponse:
         row = pd.DataFrame([{col: feats.get(col, 0) for col in cols}])[cols]
         prob = float(MODEL_BUNDLE["model"].predict_proba(row)[0, 1])
 
-        if prob >= BLOCK_THRESHOLD:
+        # Trusted domain override: known legitimate domains are never blocked,
+        # even if the ML model flags path-level lexical anomalies (e.g. Kaggle
+        # dataset about phishing URLs, Google Drive folder links).
+        host = payload.url.split("://", 1)[-1].split("/")[0].lower()
+        registrable = _registrable_domain(host)
+        is_trusted = registrable in TRUSTED_DOMAINS
+
+        if prob >= BLOCK_THRESHOLD and not is_trusted:
             verdict: Verdict = "blocked"
-        elif prob >= SUSPICIOUS_THRESHOLD:
+        elif prob >= SUSPICIOUS_THRESHOLD and not is_trusted:
             verdict = "suspicious"
         else:
             verdict = "safe"
@@ -140,6 +152,8 @@ def scan_url(payload: ScanRequest) -> ScanResponse:
 
         model_version = str(MODEL_BUNDLE.get("version", "hgb-calibrated-v0.2.0"))
         risk_score = round(prob, 4)
+        if is_trusted:
+            risk_score = 0.0
     else:
         if heuristic_score >= 0.70:
             verdict = "blocked"
