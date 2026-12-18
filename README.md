@@ -217,6 +217,7 @@ You should see a JSON response similar to:
   "artifact_path": "F:/My Projects/Phisguard/ml/artifacts/v0.4.2/model.joblib",
   "block_threshold": 0.7461,
   "suspicious_threshold": 0.485
+}
 ```
 
 **Testing the API** (quick `curl` examples):
