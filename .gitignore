@@ -1,0 +1,14 @@
+# Python / virtualenvs
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Datasets & trained artifacts
+*.csv
+ml/artifacts/
+
+# Logs & local env
+*.log
+.env
